@@ -12,7 +12,7 @@ $$;
 
 create temp table rg (paso text primary key, v jsonb);
 insert into rg select 'in', app.recibir_mensaje(jsonb_build_object(
-  'tipo_canal', 'whatsapp', 'identificador_canal', '1371752999353628',
+  'tipo_canal', 'whatsapp', 'identificador_canal', '1431701113368917',
   'id_externo', 'wamid.rg1', 'remitente_id', '573005550901', 'texto', 'Quiero vender mi apartamento'));
 create temp table rg_ids as select ((select v->'tenant'->>'id' from rg where paso = 'in'))::uuid as t,
                                    ((select v->'conversacion'->>'id' from rg where paso = 'in'))::uuid as c;
@@ -53,7 +53,7 @@ select pg_temp.esperar((
 
 -- Sin accion (o con nutrir), la prioridad baja se sigue nutriendo (0005)
 insert into rg select 'in2', app.recibir_mensaje(jsonb_build_object(
-  'tipo_canal', 'whatsapp', 'identificador_canal', '1371752999353628',
+  'tipo_canal', 'whatsapp', 'identificador_canal', '1431701113368917',
   'id_externo', 'wamid.rg2', 'remitente_id', '573005550902', 'texto', 'Busco apartamento'));
 select app.asignar_rol(((select v->'tenant'->>'id' from rg where paso = 'in2'))::uuid, ((select v->'conversacion'->>'id' from rg where paso = 'in2'))::uuid, '{"intencion": "comprar"}');
 insert into rg select 'n', app.guardar_evaluacion(((select v->'tenant'->>'id' from rg where paso = 'in2'))::uuid, ((select v->'conversacion'->>'id' from rg where paso = 'in2'))::uuid,

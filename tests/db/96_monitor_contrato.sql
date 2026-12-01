@@ -19,7 +19,7 @@ insert into app.canales (tenant_id, tipo, identificador_externo)
 create temp table mc as
 select
   (select id from app.tenants where slug = 'javier-nunez') as t,
-  (select id from app.canales where identificador_externo = '1371752999353628') as canal,
+  (select id from app.canales where identificador_externo = '1431701113368917') as canal,
   (select id from app.tenants where slug = 'otro-negocio') as t2,
   (select id from app.canales where identificador_externo = 'MONITOR_OTRO') as canal2,
   gen_random_uuid() as contacto, gen_random_uuid() as conv_vieja, gen_random_uuid() as conv_nueva,

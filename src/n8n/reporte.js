@@ -55,6 +55,8 @@ function armarReporte(r) {
       ...COMUNES,
       { titulo: 'Motivo', valor: (f) => f.motivo || '—' },
       { titulo: 'Referencia', valor: (f) => REFERENCIA[String(f.autoriza_referencia)] || '—' },
+      // Colega que le toca según la ciudad y el motivo (app.colegas_referencia, 0024).
+      { titulo: 'Colega', valor: (f) => (f.colega ? [f.colega, f.colega_contacto].filter(Boolean).join(' · ') : '—') },
     ], zona),
     tabla('Prioridad baja (en nutrición, no se agendaron)', baja, [
       ...COMUNES,
