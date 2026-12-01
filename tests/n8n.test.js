@@ -409,7 +409,7 @@ test('envío de dossier: archivo en WhatsApp, enlace en Instagram', () => {
 test('reporte: tablas con motivo y plazo, escapa HTML y no envía sin destinatarios', () => {
   const fila = { tenant: { nombre: 'JNdelT', zona_horaria: 'America/Bogota' }, desde: '2026-10-02T12:00:00Z', hasta: '2026-10-09T12:00:00Z',
     destinatarios: ['admin@x.co', 'no-es-correo'],
-    no_calificados: [{ fecha: '2026-10-05T15:00:00Z', nombre: '<b>Ana</b>', telefono: '+573001', canal: 'whatsapp', rol: 'sonia', operacion: 'compra', motivo: 'Busca fuera de la zona de cobertura', autoriza_referencia: true }],
+    no_calificados: [{ fecha: '2026-10-05T15:00:00Z', nombre: '<b>Ana</b>', telefono: '+573001', canal: 'whatsapp', rol: 'sonia', operacion: 'compra', motivo: 'Busca fuera de la zona de cobertura', autoriza_referencia: true, colega: 'Andrés <Gómez>', colega_contacto: '+573009 · andres@x.co' }],
     prioridad_baja: [{ fecha: '2026-10-06T15:00:00Z', nombre: 'Pablo', rol: 'lucia', plazo_meses: '12', estado_actual: 'nutricion' }] };
   const r = reporte.armarReporte(fila);
   assert.equal(r.enviar, true);
@@ -419,6 +419,7 @@ test('reporte: tablas con motivo y plazo, escapa HTML y no envía sin destinatar
   assert.match(r.html, /&lt;b&gt;Ana&lt;\/b&gt;/);
   assert.match(r.html, /<td[^>]*>12<\/td>/);
   assert.match(r.html, /Autorizada \(pendiente\)/, 'la referencia autorizada queda pendiente, no realizada');
+  assert.match(r.html, /Andrés &lt;Gómez&gt; · \+573009 · andres@x\.co/, 'colega asignado, escapado');
   assert.equal(reporte.armarReporte({ ...fila, destinatarios: [] }).enviar, false);
 });
 
@@ -734,7 +735,7 @@ test('Lucía: fuera de cobertura pide permiso para pasar los datos a un colega, 
   // Con el colega configurado, se le dice quién la contactará.
   const conColega = sistemaDe(conv.planificarRespuesta({
     ...ctx, estado_anterior: 'no_calificado',
-    tenant: { ...ctx.tenant, parametros: { ...ctx.tenant.parametros, referencia: { colega_zona: 'Andrés Gómez' } } },
+    colegas_referencia: { zona: 'Andrés Gómez', valor: null },
     contacto: { ...ctx.contacto, estado: 'no_calificado', datos: { autoriza_referencia: true } },
   }));
   assert.match(conColega, /Andrés Gómez, un colega de confianza, la contactará/);

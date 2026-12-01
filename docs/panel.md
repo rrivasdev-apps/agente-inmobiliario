@@ -9,10 +9,18 @@ Código en `panel/` (Next.js 16 + Supabase Auth). Migración `0020_panel_configu
 | Página | Qué hace |
 |---|---|
 | **Parámetros** | Valor mínimo, tolerancia y premium; relaciones válidas y tipos de inmueble; prioridad y recordatorio; mínimos de compra y arriendo; propuesta comercial; dossier; nutrición; conversación; reporte semanal. El catálogo está en `panel/lib/parametros.ts`: cada campo tiene su etiqueta, ayuda y validación. |
-| **Cobertura** | Agregar, activar y desactivar ciudades (`app.ciudades_cobertura`). Consultar barrios: se siguen editando en la hoja de Google, que se sincroniza cada 15 min y pisaría cualquier cambio hecho en el panel. |
+| **Cobertura** | Agregar, activar y desactivar ciudades (`app.ciudades_cobertura`). Colegas para referencias (`app.colegas_referencia`, migración 0024): agregar, editar, activar y desactivar; ver [colegas para referencias](#colegas-para-referencias). Consultar barrios: se siguen editando en la hoja de Google, que se sincroniza cada 15 min y pisaría cualquier cambio hecho en el panel. |
 | **Historial** | Los últimos 100 cambios de parámetros: qué, antes, después, cuándo y quién. |
 
 Fuera de la v1: agenda de llamadas (ventanas, festivos, vacaciones), plantillas y prompts, usuarios del reporte.
+
+## Colegas para referencias
+
+Decisión del 1 dic 2026 (Rafael y Javier): cuando la propiedad no se atiende directamente (otra ciudad, barrio no atendido o valor por debajo del mínimo), Lucía pide permiso para pasarle los datos de la persona a un colega, que es quien la contacta. Si la persona autoriza, le dice el nombre del colega y cierra.
+
+- Cada colega tiene nombre (se le dice a la persona), teléfono y correo (internos), las ciudades que atiende y si recibe propiedades de menor valor.
+- Asignación (`app.colega_referencia`): por zona, el colega activo que tenga la ciudad de la propiedad (también para barrios no atendidos de una ciudad atendida). Por valor, el marcado para menor valor en esa ciudad o, si no hay, uno de menor valor sin ciudades (atiende todas). Entre varios, el más antiguo. Sin colega, Lucía dice «un colega de confianza» sin nombre.
+- El aviso al colega es manual: el reporte semanal de no calificados trae la columna **Colega** con su nombre, teléfono y correo.
 
 ## Seguridad
 

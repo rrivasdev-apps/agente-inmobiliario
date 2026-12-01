@@ -662,10 +662,13 @@ const REFERENCIAS = new Set(REFERENCIA_POR_MOTIVO.map(([, plantilla]) => plantil
 // El LLM llegó a decir "te comparto los datos de un colega" (Javier, 1 dic 2026).
 const SENTIDO_REFERENCIA = '- Ojo con el sentido: tú le pasas los datos de la persona y de su propiedad al colega, y es el colega quien la contacta. Nunca digas que le compartes a ella los datos del colega.';
 
-/** Nombre del colega para el motivo (parametros.referencia.colega_zona / colega_valor), o null. */
+/**
+ * Nombre del colega que le toca, o null. Lo resuelve la BD con la ciudad de la
+ * propiedad (app.colegas_referencia, migración 0024; se configura en el panel).
+ */
 function colegaDe(ctx, motivo) {
-  const r = (ctx.tenant.parametros && ctx.tenant.parametros.referencia) || {};
-  const nombre = motivo === 'valor_minimo' ? r.colega_valor : r.colega_zona;
+  const r = ctx.colegas_referencia || {};
+  const nombre = motivo === 'valor_minimo' ? r.valor : r.zona;
   return typeof nombre === 'string' && nombre.trim() ? nombre.trim() : null;
 }
 
