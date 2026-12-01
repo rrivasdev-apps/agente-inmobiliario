@@ -20,7 +20,7 @@ select pg_temp.esperar((select parametros->'prioridad'->>'alta_hasta_meses' from
 -- Contacto que cumple criterios pero sin urgencia -> nutricion
 create temp table pr (paso text primary key, v jsonb);
 insert into pr select 'in', app.recibir_mensaje(jsonb_build_object(
-  'tipo_canal', 'whatsapp', 'identificador_canal', '1371752999353628',
+  'tipo_canal', 'whatsapp', 'identificador_canal', '1431701113368917',
   'id_externo', 'wamid.pr1', 'remitente_id', '573005550101', 'texto', 'Quiero vender mi apartamento'));
 create temp table pr_ids as select ((select v->'tenant'->>'id' from pr where paso = 'in'))::uuid as t,
                                    ((select v->'conversacion'->>'id' from pr where paso = 'in'))::uuid as c;
@@ -41,7 +41,7 @@ select pg_temp.esperar((select v->'contacto'->>'estado' from pr where paso = 'al
 
 -- Otro contacto no calificado, con motivo
 insert into pr select 'in2', app.recibir_mensaje(jsonb_build_object(
-  'tipo_canal', 'whatsapp', 'identificador_canal', '1371752999353628',
+  'tipo_canal', 'whatsapp', 'identificador_canal', '1431701113368917',
   'id_externo', 'wamid.pr2', 'remitente_id', '573005550102', 'texto', 'Busco casa en Cali'));
 select app.asignar_rol(((select v->'tenant'->>'id' from pr where paso = 'in2'))::uuid, ((select v->'conversacion'->>'id' from pr where paso = 'in2'))::uuid, '{"intencion": "comprar"}');
 select app.guardar_evaluacion(((select v->'tenant'->>'id' from pr where paso = 'in2'))::uuid, ((select v->'conversacion'->>'id' from pr where paso = 'in2'))::uuid,
@@ -49,7 +49,7 @@ select app.guardar_evaluacion(((select v->'tenant'->>'id' from pr where paso = '
 
 -- Tercero: prioridad baja que se queda en nutrición
 insert into pr select 'in3', app.recibir_mensaje(jsonb_build_object(
-  'tipo_canal', 'whatsapp', 'identificador_canal', '1371752999353628',
+  'tipo_canal', 'whatsapp', 'identificador_canal', '1431701113368917',
   'id_externo', 'wamid.pr3', 'remitente_id', '573005550103', 'texto', 'Solo estoy mirando'));
 select app.asignar_rol(((select v->'tenant'->>'id' from pr where paso = 'in3'))::uuid, ((select v->'conversacion'->>'id' from pr where paso = 'in3'))::uuid, '{"intencion": "comprar"}');
 select app.registrar_datos(((select v->'tenant'->>'id' from pr where paso = 'in3'))::uuid, ((select v->'conversacion'->>'id' from pr where paso = 'in3'))::uuid,

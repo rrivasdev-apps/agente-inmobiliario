@@ -14,7 +14,7 @@ create temp table rt (paso text primary key, v jsonb);
 create or replace function pg_temp.entrante(p_paso text, p_id text, p_texto text)
 returns void language sql as $$
   insert into rt select p_paso, app.recibir_mensaje(jsonb_build_object(
-    'tipo_canal', 'whatsapp', 'identificador_canal', '1371752999353628',
+    'tipo_canal', 'whatsapp', 'identificador_canal', '1431701113368917',
     'id_externo', p_id, 'remitente_id', '573005550201', 'nombre', 'Rafael', 'texto', p_texto));
 $$;
 

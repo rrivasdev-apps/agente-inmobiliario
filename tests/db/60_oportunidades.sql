@@ -12,7 +12,7 @@ $$;
 
 create temp table op (paso text primary key, v jsonb);
 insert into op select 'in', app.recibir_mensaje(jsonb_build_object(
-  'tipo_canal', 'whatsapp', 'identificador_canal', '1371752999353628',
+  'tipo_canal', 'whatsapp', 'identificador_canal', '1431701113368917',
   'id_externo', 'wamid.op1', 'remitente_id', '573005550301', 'nombre', 'Rafael', 'texto', 'Quiero vender mi apartamento'));
 create temp table op_ids as select ((select v->'tenant'->>'id' from op where paso = 'in'))::uuid as t,
                                    ((select v->'conversacion'->>'id' from op where paso = 'in'))::uuid as c,
@@ -102,7 +102,7 @@ do $$ begin raise notice 'OK cambio de asistente y referencia en el reporte'; en
 -- Segunda propiedad del mismo dueño con su propia cita (migración 0010)
 create temp table op2 (paso text primary key, v jsonb);
 insert into op2 select 'in', app.recibir_mensaje(jsonb_build_object(
-  'tipo_canal', 'whatsapp', 'identificador_canal', '1371752999353628',
+  'tipo_canal', 'whatsapp', 'identificador_canal', '1431701113368917',
   'id_externo', 'wamid.op2-1', 'remitente_id', '573005550302', 'nombre', 'Laura', 'texto', 'Vendo apartamento'));
 create temp table op2_ids as select ((select v->'tenant'->>'id' from op2))::uuid as t, ((select v->'conversacion'->>'id' from op2))::uuid as c,
                                     ((select v->'contacto'->>'id' from op2))::uuid as k;
@@ -152,7 +152,7 @@ do $$ begin raise notice 'OK otra propiedad solo con el caso decidido'; end $$;
 -- Dirección imprecisa sin bucles (migración 0013)
 create temp table dr (paso text primary key, v jsonb);
 insert into dr select 'in', app.recibir_mensaje(jsonb_build_object(
-  'tipo_canal', 'whatsapp', 'identificador_canal', '1371752999353628',
+  'tipo_canal', 'whatsapp', 'identificador_canal', '1431701113368917',
   'id_externo', 'wamid.dr1', 'remitente_id', '573005550501', 'nombre', 'Diana', 'texto', 'Vendo apartamento'));
 create temp table dr_ids as select ((select v->'tenant'->>'id' from dr))::uuid as t, ((select v->'conversacion'->>'id' from dr))::uuid as c;
 select app.asignar_rol((select t from dr_ids), (select c from dr_ids), '{"intencion": "vender"}');
