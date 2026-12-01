@@ -451,7 +451,7 @@ test('nombre del perfil: se propone al extractor y se usa en la respuesta', () =
   const ctx = ctxBase({ contacto: { ...ctxBase().contacto, nombre: 'Juan Rojas', datos: { telefono: '+573001112233' } } });
   assert.match(conv.solicitudExtraccion(ctx).messages[0].content, /Nombre del perfil de WhatsApp: "Juan Rojas"/);
   const plan = conv.planificarRespuesta({ ...ctx, evaluacion: { accion: 'solicitar_datos', campos_faltantes: ['operacion'] } });
-  assert.match(plan.solicitud_llm.messages[0].content, /Dirígete a la persona como "Juan"\. No le preguntes su nombre/);
+  assert.match(plan.solicitud_llm.messages[0].content, /La persona se llama "Juan"\. No le preguntes su nombre\. Puedes llamarla así/);
 
   const invalido = ctxBase({ contacto: { ...ctxBase().contacto, nombre: 'Cliente 01', datos: {} } });
   assert.doesNotMatch(conv.solicitudExtraccion(invalido).messages[0].content, /Nombre del perfil/);
@@ -460,7 +460,7 @@ test('nombre del perfil: se propone al extractor y se usa en la respuesta', () =
 
   // El nombre que dio la persona prevalece sobre el del perfil.
   const dado = ctxBase({ contacto: { ...ctxBase().contacto, nombre: 'Juan Rojas', datos: { nombre: 'Juanita' } } });
-  assert.match(conv.planificarRespuesta({ ...dado, evaluacion: { accion: 'solicitar_datos', campos_faltantes: ['x'] } }).solicitud_llm.messages[0].content, /como "Juanita"/);
+  assert.match(conv.planificarRespuesta({ ...dado, evaluacion: { accion: 'solicitar_datos', campos_faltantes: ['x'] } }).solicitud_llm.messages[0].content, /se llama "Juanita"/);
 });
 
 test('objeciones: asesor y argumento de exclusividad salen de los parámetros', () => {
@@ -510,6 +510,19 @@ function promptRetorno(extra) {
   return plan.solicitud_llm.messages[0].content;
 }
 
+test('nombre: no se repite en cada mensaje, solo cada 3 mensajes del agente', () => {
+  const base = ctxBase({ contacto: { ...ctxBase().contacto, datos: { nombre: 'Ángela Ruiz' } } });
+  const prompt = (salientes) => conv.planificarRespuesta({
+    ...base,
+    historial: salientes.map((contenido) => ({ direccion: 'saliente', contenido })),
+    evaluacion: { accion: 'solicitar_datos', campos_faltantes: ['operacion'] },
+  }).solicitud_llm.messages[0].content;
+  assert.match(prompt([]), /Puedes llamarla así/, 'primer mensaje: saludo con el nombre');
+  assert.match(prompt(['Hola, Ángela.']), /No lo uses en este mensaje/);
+  assert.match(prompt(['Hola, Ángela.', 'Perfecto.', 'Listo.']), /No lo uses en este mensaje/);
+  assert.match(prompt(['Hola, Ángela.', 'Perfecto.', 'Listo.', 'Entendido.']), /Puedes llamarla así/);
+});
+
 test('retorno: saluda por el nombre, recuerda la cita vigente y pregunta en qué ayudar', () => {
   const prompt = promptRetorno({
     conversacion: { ...ctxBase().conversacion, identificado_como_virtual: false },
@@ -517,7 +530,7 @@ test('retorno: saluda por el nombre, recuerda la cita vigente y pregunta en qué
     cita: { estado: 'confirmada', inicio: '2026-10-19T13:00:00Z', modalidad: 'llamada' },
     tenant: { ...ctxBase().tenant, parametros: { comercial: { asesor: 'Javier' } } },
   });
-  assert.match(prompt, /Dirígete a la persona como "Rafael"/);
+  assert.match(prompt, /La persona se llama "Rafael"/);
   assert.match(prompt, /después de 3 días sin contacto/);
   assert.match(prompt, /tiene una reunión con Javier el lunes, 19 de octubre, 8:00 a\. m\./);
   assert.match(prompt, /en qué la puedes ayudar hoy/);
@@ -689,15 +702,42 @@ test('Lucía: fuera de cobertura pide permiso para pasar los datos a un colega, 
   const despues = (autoriza) => sistemaDe(conv.planificarRespuesta({
     ...ctx, estado_anterior: 'no_calificado', contacto: { ...ctx.contacto, estado: 'no_calificado', datos: { autoriza_referencia: autoriza } },
   }));
-  assert.match(despues(true), /si puede ayudarla, seguirán con la referencia/);
-  assert.match(despues(false), /no se compartirán/);
+  assert.match(despues(true), /un colega de confianza la contactará/);
+  assert.match(despues(true), /no preguntes si necesita algo más ni si quiere archivar/);
   assert.match(despues(undefined), /si quiere y te lo permite, le pasas sus datos y los de la propiedad/);
+  assert.match(despues(undefined), /para que la contacte/);
   assert.match(despues(undefined), /Si hizo una pregunta, respóndela primero/);
-  assert.doesNotMatch(despues(undefined), /necesita alguna aclaración/, 'una sola pregunta: la del permiso');
+  assert.match(despues(undefined), /No digas que ya pasaste sus datos/);
   for (const a of [true, false, undefined]) {
-    assert.match(despues(a), /no digas que ya pasaste sus datos ni que alguien la contactará/);
+    assert.match(despues(a), /Nunca digas que le compartes a ella los datos del colega/);
+    assert.match(despues(a), /no pidas otros datos de la propiedad ni hagas preguntas de calificación/);
+    assert.match(despues(a), /No pidas más datos\./, 'archivado: no lista campos faltantes');
+    assert.doesNotMatch(despues(a), /Campos faltantes/);
   }
-  for (const a of [true, false]) assert.match(despues(a), /necesita alguna aclaración/);
+
+  // Primer rechazo: se reitera y se vuelve a pedir permiso. Segundo: cierre directo, sin preguntar si se archiva.
+  const historial = (salientesTras) => [
+    { direccion: 'saliente', contenido: 'Si me lo permites, le paso tus datos a un colega.', plantilla: 'fuera_cobertura' },
+    { direccion: 'entrante', contenido: 'No, gracias. Quiero que ustedes me ayuden' },
+    ...Array.from({ length: salientesTras }, () => ({ direccion: 'saliente', contenido: 'Entiendo.' })),
+  ];
+  const rechazo = (salientesTras) => sistemaDe(conv.planificarRespuesta({
+    ...ctx, historial: historial(salientesTras), estado_anterior: 'no_calificado',
+    contacto: { ...ctx.contacto, estado: 'no_calificado', datos: { autoriza_referencia: false } },
+  }));
+  assert.match(rechazo(0), /reitérale que Javier no atiende directamente/);
+  assert.match(rechazo(0), /Vuelve a pedirle permiso/);
+  assert.match(rechazo(1), /volvió a decir que no/);
+  assert.match(rechazo(1), /Despídete con cordialidad, sin hacer preguntas/);
+  assert.doesNotMatch(rechazo(1), /Vuelve a pedirle permiso/);
+
+  // Con el colega configurado, se le dice quién la contactará.
+  const conColega = sistemaDe(conv.planificarRespuesta({
+    ...ctx, estado_anterior: 'no_calificado',
+    tenant: { ...ctx.tenant, parametros: { ...ctx.tenant.parametros, referencia: { colega_zona: 'Andrés Gómez' } } },
+    contacto: { ...ctx.contacto, estado: 'no_calificado', datos: { autoriza_referencia: true } },
+  }));
+  assert.match(conColega, /Andrés Gómez, un colega de confianza, la contactará/);
 });
 
 test('agenda: no ofrece horarios antes de las 9:00 a. m. (hora de Bogotá)', () => {
@@ -1142,7 +1182,7 @@ test('referencia por valor (< 450 M) y por barrio: plantilla e instrucción prop
   // El mínimo que ve el agente ya incluye la tolerancia del 10 % (450 M -> 405 M).
   assert.match(despues('valor_minimo'), /desde 405 millones de pesos.*No digas cifras/s);
   assert.match(despues('cobertura_barrio'), /no es una de las zonas que Javier atiende/);
-  assert.match(despues('valor_minimo'), /no digas que ya pasaste sus datos/);
+  assert.match(despues('valor_minimo'), /No digas que ya pasaste sus datos/);
   for (const clave of ['fuera_cobertura', 'fuera_cobertura_barrio', 'referencia_valor']) {
     assert.doesNotMatch(PLANTILLAS.find((p) => p.clave === clave).texto, /se comunicará|te contactará|hoy mismo/, `${clave} no promete contacto`);
   }

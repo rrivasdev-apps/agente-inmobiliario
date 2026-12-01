@@ -64,6 +64,31 @@ function nombreParaDirigirse(ctx) {
   return primerNombre((ctx.contacto.datos || {}).nombre) || primerNombre(ctx.contacto.nombre);
 }
 
+// Repetir el nombre en cada mensaje suena forzado (Javier, 1 dic 2026): se usa
+// al saludar, al cerrar y, en medio, solo cada tantos mensajes del agente.
+const MENSAJES_ENTRE_NOMBRES = 3;
+
+/** ¿Conviene usar el nombre en este mensaje? Sí al primero y tras MENSAJES_ENTRE_NOMBRES sin usarlo. */
+function tocaUsarNombre(ctx, nombre) {
+  const salientes = mensajesDelCaso(ctx).filter((m) => m.direccion === 'saliente');
+  // Límites con \p{L}: \b no reconoce letras con tilde (Ángela, Sofía).
+  const conNombre = new RegExp(`(?<!\\p{L})${nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\p{L})`, 'iu');
+  let sinNombre = 0;
+  for (let i = salientes.length - 1; i >= 0; i -= 1) {
+    if (conNombre.test(String(salientes[i].contenido || ''))) return sinNombre >= MENSAJES_ENTRE_NOMBRES;
+    sinNombre += 1;
+  }
+  return true;
+}
+
+/** Instrucción sobre cómo dirigirse a la persona en este mensaje. */
+function instruccionNombre(ctx, nombre) {
+  if (tocaUsarNombre(ctx, nombre)) {
+    return `- La persona se llama "${nombre}". No le preguntes su nombre. Puedes llamarla así en este mensaje si suena natural.`;
+  }
+  return `- La persona se llama "${nombre}". No le preguntes su nombre. No lo uses en este mensaje: ya lo usaste hace poco y repetirlo en cada mensaje suena forzado.`;
+}
+
 function valoresPrompt(ctx) {
   const comercial = (ctx.tenant.parametros && ctx.tenant.parametros.comercial) || {};
   return {
@@ -633,19 +658,57 @@ const RAZON_REFERENCIA = {
   valor_minimo: (v) => `${v.asesor} concentra su trabajo directo en propiedades desde ${v.valor_minimo}; esta tiene un valor menor. No digas cifras ni opines sobre el valor.`,
 };
 
+const REFERENCIAS = new Set(REFERENCIA_POR_MOTIVO.map(([, plantilla]) => plantilla));
+// El LLM llegó a decir "te comparto los datos de un colega" (Javier, 1 dic 2026).
+const SENTIDO_REFERENCIA = '- Ojo con el sentido: tú le pasas los datos de la persona y de su propiedad al colega, y es el colega quien la contacta. Nunca digas que le compartes a ella los datos del colega.';
+
+/** Nombre del colega para el motivo (parametros.referencia.colega_zona / colega_valor), o null. */
+function colegaDe(ctx, motivo) {
+  const r = (ctx.tenant.parametros && ctx.tenant.parametros.referencia) || {};
+  const nombre = motivo === 'valor_minimo' ? r.colega_valor : r.colega_zona;
+  return typeof nombre === 'string' && nombre.trim() ? nombre.trim() : null;
+}
+
+/** Mensajes del agente después de la última plantilla de referencia (0 si fue la última o no hay). */
+function mensajesTrasReferencia(ctx) {
+  const salientes = mensajesDelCaso(ctx).filter((m) => m.direccion === 'saliente');
+  const i = salientes.map((m) => REFERENCIAS.has(m.plantilla)).lastIndexOf(true);
+  return i === -1 ? 0 : salientes.length - 1 - i;
+}
+
+// Javier (1 dic 2026): si rechaza la referencia, se insiste una vez pidiendo el
+// permiso; si autoriza, se le dice quién la contactará y se cierra. En ningún
+// caso se pregunta si se archiva ni se reabre la calificación.
 function instruccionReferencia(ctx, ev = ctx.evaluacion || {}) {
   const datos = ctx.contacto.datos || {};
-  const limites = 'No ofrezcas una llamada con el asesor, no digas que ya pasaste sus datos ni que alguien la contactará.';
-  const cierre = `Pregunta si necesita alguna aclaración. ${limites}`;
+  const v = valoresPrompt(ctx);
+  const motivo = (motivoReferencia(ev) || ['cobertura_ciudad'])[0];
+  const quien = colegaDe(ctx, motivo);
+  const limites = `No ofrezcas una llamada con ${v.asesor}, no pidas otros datos de la propiedad ni hagas preguntas de calificación. ${SENTIDO_REFERENCIA.slice(2)}`;
+  const cierre = 'Despídete con cordialidad, sin hacer preguntas: no preguntes si necesita algo más ni si quiere archivar o cerrar la conversación.';
   if (datos.autoriza_referencia === true) {
-    return `La persona autorizó compartir sus datos para una posible referencia. Agradécele y explica con tus palabras que van a hablar con el colega y que, si puede ayudarla, seguirán con la referencia. ${cierre}`;
+    return [
+      'La persona autorizó que le pases sus datos al colega.',
+      quien
+        ? `Si aún no se lo dijiste, agradécele y dile que ${quien}, un colega de confianza, la contactará.`
+        : 'Si aún no se lo dijiste, agradécele y dile que un colega de confianza la contactará.',
+      'No prometas fechas. Si ya se lo dijiste, responde brevemente a lo que diga.',
+      cierre, limites,
+    ].join(' ');
   }
   if (datos.autoriza_referencia === false) {
-    return `La persona no autorizó compartir sus datos: respétalo y confírmale que no se compartirán. ${cierre}`;
+    if (mensajesTrasReferencia(ctx) === 0) {
+      return [
+        `La persona no quiere la referencia o insiste en que la atienda ${v.asesor}.`,
+        `Con tus palabras y con amabilidad, reitérale que ${v.asesor} no atiende directamente este tipo de propiedad y que la mejor opción que le podemos ofrecer es un colega de confianza que la atenderá con la misma dedicación.`,
+        'Vuelve a pedirle permiso para pasarle sus datos al colega, en una sola pregunta.',
+        limites,
+      ].join(' ');
+    }
+    return `La persona volvió a decir que no quiere la referencia: respétalo, confírmale que no se compartirán sus datos y que puede escribir cuando quiera. ${cierre} ${limites}`;
   }
-  const motivo = (motivoReferencia(ev) || ['cobertura_ciudad'])[0];
   const colega = motivo === 'valor_minimo' ? 'que trabaja con propiedades de ese rango' : 'que trabaja esa zona';
-  return `${RAZON_REFERENCIA[motivo](valoresPrompt(ctx))} Si hizo una pregunta, respóndela primero. El concepto que debes transmitir, con tus palabras y en primera persona: si quiere y te lo permite, le pasas sus datos y los de la propiedad a un colega de confianza ${colega}. Pídele permiso de forma directa, en una sola pregunta. ${limites}`;
+  return `${RAZON_REFERENCIA[motivo](v)} Si hizo una pregunta, respóndela primero. El concepto que debes transmitir, con tus palabras y en primera persona: si quiere y te lo permite, le pasas sus datos y los de la propiedad a un colega de confianza ${colega}, para que la contacte. Pídele permiso de forma directa, en una sola pregunta. No digas que ya pasaste sus datos. ${limites}`;
 }
 
 function instruccionPropuesta(ctx) {
@@ -812,7 +875,7 @@ function solicitudRedaccion(ctx) {
         ? `- Preséntate en pocas palabras como ${ctx.rol.nombre_visible}, asistente virtual de ${representado(ctx)}.`
         : `- Preséntate como en esta plantilla, sin repetir preguntas ya respondidas: "${ctx.plantillas.inicio}". Si la plantilla termina en una pregunta distinta del siguiente paso, omítela: haz una sola pregunta.`,
     nombre
-      ? `- Dirígete a la persona como "${nombre}". No le preguntes su nombre.`
+      ? instruccionNombre(ctx, nombre)
       : '- Aún no sabes cómo se llama la persona: si el siguiente dato no es otro, pregúntale su nombre de forma natural.',
     `- Datos registrados: ${JSON.stringify(ctx.contacto.datos || {})}`,
     momentoDelDia(ctx),
@@ -822,7 +885,11 @@ function solicitudRedaccion(ctx) {
     ctx.oportunidad && ctx.oportunidad.anteriores > 0
       ? '- La persona ya tuvo otro caso con nosotros (otra propiedad o búsqueda). Los datos registrados son solo los de este caso: no los mezcles con lo hablado antes ni digas que una dirección nueva ya está registrada.'
       : null,
-    `- Acción: ${ev.accion || 'ninguna'}. Campos faltantes: ${(ev.campos_faltantes || []).join(', ') || 'ninguno'}.`,
+    // Solo mientras se piden datos: con el caso archivado, la lista de faltantes
+    // hacía que el agente siguiera preguntando (relación con el inmueble, etc.).
+    ev.accion === 'solicitar_datos'
+      ? `- Acción: ${ev.accion}. Campos faltantes: ${(ev.campos_faltantes || []).join(', ') || 'ninguno'}.`
+      : `- Acción: ${ev.accion || 'ninguna'}. No pidas más datos.`,
     `- Siguiente paso: ${ctx.retorno ? instruccionRetorno(ctx) : instruccionSiguientePaso(ctx, ev)}`,
     'Responde solo con el texto del mensaje para la persona, sin comillas ni explicaciones.',
   ].filter(Boolean).join('\n');
@@ -883,7 +950,8 @@ function solicitudGuia(ctx, rf) {
     marcadores(rf.guia).length
       ? `- Escribe cada marcador (${[...new Set(marcadores(rf.guia))].join(', ')}) tal cual, una vez y en el lugar que tenga sentido: el sistema lo reemplaza por el dato exacto. No escribas tú esos datos.`
       : null,
-    nombre ? `- Si te diriges a la persona, llámala "${nombre}".` : null,
+    nombre ? instruccionNombre(ctx, nombre).replace(' No le preguntes su nombre.', '') : null,
+    REFERENCIAS.has(rf.plantilla) ? SENTIDO_REFERENCIA : null,
     momentoDelDia(ctx),
     'Responde solo con el texto del mensaje, sin comillas ni explicaciones.',
   ].filter(Boolean).join('\n');
