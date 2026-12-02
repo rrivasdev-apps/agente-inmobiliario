@@ -43,6 +43,7 @@
     },
     "conversacion": {
       "cierre_inactividad_horas": 48,
+      "limite_respuestas": { "maximo": 20, "ventana_minutos": 10, "pausa_horas": 24 },
       "retraso_escritura": {
         "minimo_s": 2,
         "maximo_s": 8,
