@@ -20,7 +20,10 @@ ${como[@]+"${como[@]}"} "$bin/pg_ctl" -D "$datos" -o "-p $puerto -k $datos -c li
 psql_() { psql -h "$datos" -p "$puerto" -U postgres -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
 
 psql_ -f "$raiz/tests/db/00_supabase_stub.sql"
-for m in "$raiz"/supabase/migrations/*.sql; do psql_ -f "$m"; done
+# pg_net solo existe en Supabase: se omite su "create extension" y el stub simula net.http_post.
+for m in "$raiz"/supabase/migrations/*.sql; do
+  grep -v '^create extension if not exists pg_net' "$m" | psql_ -f -
+done
 psql_ -f "$raiz/supabase/seed.sql"
 # El seed es idempotente: aplicarlo dos veces no duplica nada.
 psql_ -f "$raiz/supabase/seed.sql"

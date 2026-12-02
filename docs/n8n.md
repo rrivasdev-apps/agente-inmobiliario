@@ -113,7 +113,7 @@ Antes de enviar cada respuesta, el nodo **Simular escritura** espera `espera_s` 
 
 ## Sincronizar barrios atendidos
 
-Flujo **Agente inmobiliario: sincronizar barrios atendidos** (id `IoRRrBoydHaPnWxs`, `n8n/sincronizar-barrios.json`), **activo**. Cada 15 minutos lee la hoja de barrios (`tenant.json` → `hoja_barrios`), la prepara con `src/cobertura/barrios.js` y llama a `app.sincronizar_barrios`. Ver [cobertura.md](cobertura.md).
+Flujo **Agente inmobiliario: sincronizar barrios atendidos** (id `IoRRrBoydHaPnWxs`, `n8n/sincronizar-barrios.json`), **activo**. Lee la hoja de barrios (`tenant.json` → `hoja_barrios`) solo cuando un admin pulsa «Sincronizar ahora» en el panel (webhook `agente-inmobiliario/barrios`, que solo acepta el token de Vault `n8n_barrios_token`; migración 0023). Antes corría cada 15 minutos (agotó el cupo de ejecuciones de n8n Cloud el 25 nov 2026) y luego a diario; desde el 2 dic 2026 no tiene disparo programado. La prepara con `src/cobertura/barrios.js` y llama a `app.sincronizar_barrios`. Ver [cobertura.md](cobertura.md).
 
 ## Publicar cambios
 
@@ -127,6 +127,8 @@ npm test && npm run test:db
 - Flujos: `PUT /api/v1/workflows/<id>` con el JSON (clave en `.env` → `N8N_API_KEY`). Un PUT reemplaza los nodos: copiar las credenciales del flujo publicado a los nodos del JSON antes de enviarlo.
 
 ## Límites conocidos
+
+- Bots que responden a cada mensaje: el límite de respuestas por contacto (`conversacion.limite_respuestas`, migración 0025) corta el bucle en la BD. Cada mensaje del bot sigue contando como ejecución de n8n hasta que se canse; para silenciarlo del todo, agregar su número a `NUMEROS_IGNORADOS` en `scripts/generar-n8n.js` (filtro de **¿Trae mensajes?**, antes de cualquier nodo Code).
 
 - Un solo juego de credenciales de Meta por flujo: para un segundo tenant con otra cuenta de Meta hay que guardar los tokens por tenant (Vault) y leerlos en el envío.
 - Mensajes que llegan casi al mismo tiempo del mismo contacto se procesan en paralelo; la BD evita duplicados, pero el orden de las respuestas no está garantizado.

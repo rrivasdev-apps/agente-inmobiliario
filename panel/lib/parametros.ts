@@ -120,6 +120,11 @@ export const SECCIONES: Seccion[] = [
       { ruta: 'conversacion.retraso_escritura.minimo_s', etiqueta: 'Pausa mínima antes de responder (segundos)', tipo: 'numero', min: 0 },
       { ruta: 'conversacion.retraso_escritura.maximo_s', etiqueta: 'Pausa máxima antes de responder (segundos)', tipo: 'numero', min: 0 },
       { ruta: 'conversacion.retraso_escritura.caracteres_por_segundo', etiqueta: 'Velocidad de escritura simulada (caracteres por segundo)', tipo: 'numero', min: 1 },
+      { ruta: 'conversacion.limite_respuestas.maximo', etiqueta: 'Máximo de respuestas seguidas a un mismo contacto', tipo: 'entero', min: 0,
+        ayuda: 'Si el agente llega a este número dentro de la ventana, deja de responder a ese contacto (protege de bucles con bots). 0 lo desactiva.' },
+      { ruta: 'conversacion.limite_respuestas.ventana_minutos', etiqueta: 'Ventana del máximo de respuestas (minutos)', tipo: 'entero', min: 1 },
+      { ruta: 'conversacion.limite_respuestas.pausa_horas', etiqueta: 'Silencio tras llegar al máximo (horas)', tipo: 'entero', min: 1,
+        ayuda: 'Queda un aviso en los eventos; resolverlo reactiva al contacto antes.' },
     ],
   },
   {

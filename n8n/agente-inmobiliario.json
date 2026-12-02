@@ -153,7 +153,7 @@
           "conditions": [
             {
               "id": "a91e0000-0000-4000-8000-000000000009",
-              "leftValue": "={{ (($json.body || {}).entry || []).some(e => (e.changes || []).some(c => c.field === 'comments' || ((c.value || {}).messages || []).length > 0) || (e.messaging || []).some(m => !!m.message && !m.message.is_echo)) }}",
+              "leftValue": "={{ (($json.body || {}).entry || []).some(e => (e.changes || []).some(c => c.field === 'comments' || ((c.value || {}).messages || []).length > 0) || (e.messaging || []).some(m => !!m.message && !m.message.is_echo)) && !(($json.body || {}).entry || []).some(e => (e.changes || []).some(c => ((c.value || {}).messages || []).some(m => ['573112000000'].includes(m.from)))) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
